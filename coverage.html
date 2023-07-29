@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (88.0%)</option>
+				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (93.3%)</option>
 				
 				</select>
 			</div>
@@ -199,7 +199,7 @@ func (tree *Tree[K]) Exist(name K) bool <span class="cov8" title="1">{
         if node := tree.get(tree.root, name); node != nil </span><span class="cov8" title="1">{
                 return true
         }</span>
-        <span class="cov0" title="0">return false</span>
+        <span class="cov8" title="1">return false</span>
 }
 
 // Min returns a min key and value
@@ -209,7 +209,7 @@ func (tree *Tree[K]) Min() (K, interface{}, bool) <span class="cov8" title="1">{
         if node := findMin(tree.root); node != nil </span><span class="cov8" title="1">{
                 return node.name, node.data, true
         }</span>
-        <span class="cov0" title="0">var n K
+        <span class="cov8" title="1">var n K
         return n, nil, false</span>
 }
 
@@ -220,7 +220,7 @@ func (tree *Tree[K]) Max() (K, interface{}, bool) <span class="cov8" title="1">{
         if node := findMax(tree.root); node != nil </span><span class="cov8" title="1">{
                 return node.name, node.data, true
         }</span>
-        <span class="cov0" title="0">var n K
+        <span class="cov8" title="1">var n K
         return n, nil, false</span>
 }
 
@@ -269,7 +269,7 @@ func (tree *Tree[K]) EqualOrSmaller(name K) (K, interface{}, bool) <span class="
 }
 
 // Clear empties the tree without resetting the statistic metrics
-func (tree *Tree[K]) Clear() <span class="cov0" title="0">{
+func (tree *Tree[K]) Clear() <span class="cov8" title="1">{
         tree.mutex.Lock()
         defer tree.mutex.Unlock()
         tree.root = nil
@@ -388,7 +388,7 @@ func (tree *Tree[K]) Iter() *Iter[K] <span class="cov8" title="1">{
                 tree: tree,
                 cur:  findMin(tree.root),
         }
-        if it.cur == nil </span><span class="cov0" title="0">{
+        if it.cur == nil </span><span class="cov8" title="1">{
                 it.done = true
         }</span>
         <span class="cov8" title="1">return it</span>
@@ -404,7 +404,7 @@ func (tree *Tree[K]) Range(start, end K) *Iter[K] <span class="cov8" title="1">{
                 end:  end,
                 span: true,
         }
-        if it.cur == nil </span><span class="cov0" title="0">{
+        if it.cur == nil </span><span class="cov8" title="1">{
                 it.done = true
         }</span>
         <span class="cov8" title="1">return it</span>
@@ -442,7 +442,7 @@ func (it *Iter[K]) Next() bool <span class="cov8" title="1">{
 
 // Key returns the key name
 func (it *Iter[K]) Key() K <span class="cov8" title="1">{
-        if it.last == nil </span><span class="cov0" title="0">{
+        if it.last == nil </span><span class="cov8" title="1">{
                 var k K
                 return k
         }</span>
@@ -451,7 +451,7 @@ func (it *Iter[K]) Key() K <span class="cov8" title="1">{
 
 // Val returns the value data
 func (it *Iter[K]) Val() interface{} <span class="cov8" title="1">{
-        if it.last == nil </span><span class="cov0" title="0">{
+        if it.last == nil </span><span class="cov8" title="1">{
                 return nil
         }</span>
         <span class="cov8" title="1">return it.last.data</span>
@@ -481,7 +481,7 @@ func (tree *Tree[K]) IterSafe() *IterSafe[K] <span class="cov8" title="1">{
         }
         if k, _, exist := tree.Min(); exist </span><span class="cov8" title="1">{
                 it.cur = k
-        }</span> else<span class="cov0" title="0"> {
+        }</span> else<span class="cov8" title="1"> {
                 it.done = true
         }</span>
         <span class="cov8" title="1">return it</span>
@@ -495,7 +495,7 @@ func (tree *Tree[K]) RangeSafe(start, end K) *IterSafe[K] <span class="cov8" tit
                 span: true,
         }
         var exist bool
-        if it.cur, _, exist = it.tree.EqualOrBigger(start); !exist </span><span class="cov0" title="0">{
+        if it.cur, _, exist = it.tree.EqualOrBigger(start); !exist </span><span class="cov8" title="1">{
                 it.done = true
         }</span>
         <span class="cov8" title="1">return it</span>
@@ -565,7 +565,7 @@ func (tree *Tree[K]) put(node *Node[K], name K, data interface{}) *Node[K] <span
         }</span> else<span class="cov8" title="1"> if tree.isLess(node.name, name) </span><span class="cov8" title="1">{
                 node.right = tree.put(node.right, name, data)
                 node.right.up = node
-        }</span> else<span class="cov0" title="0"> { // existing key found
+        }</span> else<span class="cov8" title="1"> { // existing key found
                 node.data = data
                 tree.stats.Put.Update++
         }</span>
@@ -768,7 +768,7 @@ func moveRedRight[K constraints.Ordered](node *Node[K]) *Node[K] <span class="co
 }
 
 func findMin[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
-        if node == nil </span><span class="cov0" title="0">{
+        if node == nil </span><span class="cov8" title="1">{
                 return nil
         }</span>
 
@@ -779,7 +779,7 @@ func findMin[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" t
 }
 
 func findMax[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
-        if node == nil </span><span class="cov0" title="0">{
+        if node == nil </span><span class="cov8" title="1">{
                 return nil
         }</span>
 
