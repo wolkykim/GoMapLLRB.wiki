@@ -1,0 +1,1015 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>gomapllrb: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (88.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package GoMapLLRB implements an in-memory key/value store using LLRB algorithm.
+// LLRB (Left-Leaning Red-Black) is a self-balancing binary search tree that
+// stores the keys in order which allows ordered iteration and find nearest keys.
+//
+// Copyright (c) 2023, Seungyoung Kim
+// https://github.com/wolkykim/GoMapLLRB
+package gomapllrb
+
+import (
+        "bytes"
+        "fmt"
+        "sync"
+
+        "golang.org/x/exp/constraints"
+)
+
+const (
+        // GoMapLLRB supports both 2-3-4 and 2-3 variants for anyone curious.
+        // This changes the characteristics of the self-balancing properties.
+        LLRB234 = true // true: 2-3-4 varian(default), false: 2-3 variant
+)
+
+// Tree is the glorious tree struct
+type Tree[K constraints.Ordered] struct {
+        isLess Comparator[K] // data comparator (default: string comparator)
+
+        root  *Node[K]     // root node
+        len   int          // number of object stored
+        mutex sync.RWMutex // reader/writer mutual exclusion lock
+
+        stats Stats // usage and performance metrics
+}
+
+// Node is like an apple on the apple trees
+type Node[K constraints.Ordered] struct {
+        name K
+        data interface{}
+
+        red   bool
+        up    *Node[K]
+        left  *Node[K]
+        right *Node[K]
+
+        tid uint8 // used in iterator
+}
+
+// Stats provides usage statistics accessible via Stats() method
+type Stats struct {
+        Put struct {
+                Sum    uint64
+                New    uint64
+                Update uint64
+        }
+        Delete struct {
+                Sum      uint64
+                Deleted  uint64
+                NotFound uint64
+        }
+        Get struct {
+                Sum      uint64
+                Found    uint64
+                NotFound uint64
+        }
+        Perf PerfStats
+}
+
+// PerfStats are global stats for debugging purpose
+type PerfStats struct {
+        Flip   uint64
+        Rotate struct {
+                Sum   uint64
+                Left  uint64
+                Right uint64
+        }
+}
+
+// New creates a new tree for ya! Enjoy the trees!!!
+func New[K constraints.Ordered]() *Tree[K] <span class="cov8" title="1">{
+        return &amp;Tree[K]{
+                isLess: IsLess[K],
+        }
+}</span>
+
+// SetLess sets a user comparator function
+//
+//        func myLess[K constraints.Ordered](a, b K) bool {
+//          // return true if a &lt; b, or false
+//        }
+func (tree *Tree[K]) SetLess(fn Comparator[K]) <span class="cov0" title="0">{
+        tree.isLess = fn
+}</span>
+
+// Put inserts a new key or replaces old if the same key is found
+func (tree *Tree[K]) Put(name K, data interface{}) <span class="cov8" title="1">{
+        tree.mutex.Lock()
+        defer tree.mutex.Unlock()
+        tree.root = tree.put(tree.root, name, data)
+        tree.root.red = false
+}</span>
+
+// Delete deletes the key. It returns an error if the key is not found.
+func (tree *Tree[K]) Delete(name K) bool <span class="cov8" title="1">{
+        tree.mutex.Lock()
+        defer tree.mutex.Unlock()
+        var deleted bool
+        tree.root, deleted = tree.delete(tree.root, name)
+        if tree.root != nil </span><span class="cov8" title="1">{
+                tree.root.red = false
+        }</span>
+        <span class="cov8" title="1">return deleted</span>
+}
+
+// Get returns the value of the key. If key is not found, it returns Nil.
+// When Nil value is expected as a actual value, use Exist() instead
+func (tree *Tree[K]) Get(name K) interface{} <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := tree.get(tree.root, name); node != nil </span><span class="cov8" title="1">{
+                return node.data
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Exist checks if the key exists.
+func (tree *Tree[K]) Exist(name K) bool <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := tree.get(tree.root, name); node != nil </span><span class="cov8" title="1">{
+                return true
+        }</span>
+        <span class="cov0" title="0">return false</span>
+}
+
+// Min returns a min key and value
+func (tree *Tree[K]) Min() (K, interface{}, bool) <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := findMin(tree.root); node != nil </span><span class="cov8" title="1">{
+                return node.name, node.data, true
+        }</span>
+        <span class="cov0" title="0">var n K
+        return n, nil, false</span>
+}
+
+// Max returns a max key and value
+func (tree *Tree[K]) Max() (K, interface{}, bool) <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := findMax(tree.root); node != nil </span><span class="cov8" title="1">{
+                return node.name, node.data, true
+        }</span>
+        <span class="cov0" title="0">var n K
+        return n, nil, false</span>
+}
+
+// Bigger finds the next key bigger than given ken
+func (tree *Tree[K]) Bigger(name K) (K, interface{}, bool) <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := tree.bigger(tree.root, name, false); node != nil </span><span class="cov8" title="1">{
+                return node.name, node.data, true
+        }</span>
+        <span class="cov8" title="1">var n K
+        return n, nil, false</span>
+}
+
+// Smaller finds the next key bigger than given ken
+func (tree *Tree[K]) Smaller(name K) (K, interface{}, bool) <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := tree.smaller(tree.root, name, false); node != nil </span><span class="cov8" title="1">{
+                return node.name, node.data, true
+        }</span>
+        <span class="cov8" title="1">var n K
+        return n, nil, false</span>
+}
+
+// EqualOrBigger finds a matching key or the next bigger key.
+func (tree *Tree[K]) EqualOrBigger(name K) (K, interface{}, bool) <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := tree.bigger(tree.root, name, true); node != nil </span><span class="cov8" title="1">{
+                return node.name, node.data, true
+        }</span>
+        <span class="cov8" title="1">var n K
+        return n, nil, false</span>
+}
+
+// EqualOrSmaller finds a matching key or the next smaller key.
+func (tree *Tree[K]) EqualOrSmaller(name K) (K, interface{}, bool) <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        if node := tree.smaller(tree.root, name, true); node != nil </span><span class="cov8" title="1">{
+                return node.name, node.data, true
+        }</span>
+        <span class="cov8" title="1">var n K
+        return n, nil, false</span>
+}
+
+// Clear empties the tree without resetting the statistic metrics
+func (tree *Tree[K]) Clear() <span class="cov0" title="0">{
+        tree.mutex.Lock()
+        defer tree.mutex.Unlock()
+        tree.root = nil
+        tree.len = 0
+}</span>
+
+// Len returns the number of object stored
+func (tree *Tree[K]) Len() int <span class="cov8" title="1">{
+        return tree.len
+}</span>
+
+// Stats returns a copy of the statistics metrics
+func (tree *Tree[K]) Stats() Stats <span class="cov8" title="1">{
+        tree.stats.Put.Sum = tree.stats.Put.New + tree.stats.Put.Update
+        tree.stats.Get.Sum = tree.stats.Get.Found + tree.stats.Get.NotFound
+        tree.stats.Delete.Sum = tree.stats.Delete.Deleted + tree.stats.Delete.NotFound
+        tree.stats.Perf = pstats
+        tree.stats.Perf.Rotate.Sum = tree.stats.Perf.Rotate.Left + tree.stats.Perf.Rotate.Right
+        return tree.stats
+}</span>
+
+// ResetStats resets all the satistics metrics
+func (tree *Tree[K]) ResetStats() <span class="cov8" title="1">{
+        tree.stats = Stats{}
+        pstats = PerfStats{}
+}</span>
+
+// String returns a pretty drawing of the tree structure.
+//
+//        ┌── 6
+//        |   └──[5]
+//        4
+//        │   ┌── 3
+//        └──[2]
+//            └── 1
+func (tree *Tree[K]) String() string <span class="cov8" title="1">{
+        var buf bytes.Buffer
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        printNode(tree.root, &amp;buf, nil, false)
+        return buf.String()
+}</span>
+
+// Map returns the tree in a map
+func (tree *Tree[K]) Map() map[K]interface{} <span class="cov8" title="1">{
+        m := make(map[K]interface{}, tree.Len())
+        for it := tree.Iter(); it.Next(); </span><span class="cov8" title="1">{
+                m[it.Key()] = it.Val()
+        }</span>
+        <span class="cov8" title="1">return m</span>
+}
+
+// String returns a statistics data in a string
+func (s Stats) String() string <span class="cov8" title="1">{
+        variant := "234"
+        if !LLRB234 </span><span class="cov0" title="0">{
+                variant = "23"
+        }</span>
+        <span class="cov8" title="1">numUpdate := s.Put.Sum + s.Delete.Sum
+        return fmt.Sprintf("Variant:LLRB%s, Put:%d, Delete:%d, Get:%d, Rotate:%0.2f, Flip:%0.2f",
+                variant, s.Put.Sum, s.Delete.Sum, s.Get.Sum,
+                float64(s.Perf.Rotate.Sum)/float64(numUpdate),
+                float64(s.Perf.Flip)/float64(numUpdate))</span>
+}
+
+// Check checks that the invariants of the red-black tree are satisfied.
+//
+//        Root property:  The root is black.
+//        Red property:   If a node is red, then both its children are black.
+//        Black property: For each node, all simple paths from the node to
+//                        descendant leaves contain the same number of black nodes.
+//        LLRB property:  3-nodes always lean to the left and 4-nodes are balanced.
+func (tree *Tree[K]) Check() error <span class="cov8" title="1">{
+        if tree == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">if err := checkRoot(tree); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">if err := checkRed(tree.root); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">len := 0
+        if err := checkBlack(tree.root, &amp;len); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">if err := checkLLRB(tree.root); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+/*************************************************************************
+ * Iterator
+ ************************************************************************/
+
+// Iter is a iterator object
+type Iter[K constraints.Ordered] struct {
+        tree *Tree[K]
+        cur  *Node[K] // cursor, start from
+        last *Node[K] // last node pointer after next()
+        end  K        // end boundary is span is set
+        span bool     // indicates the end boundary is set
+        done bool     // indicates the iteration is complete
+}
+
+// Iter returns an iterator
+// Consider using IterSafe() if new key insertions or deletions are expected by
+// another threads or itself during the iteration loop. In such case, the travel
+// could be incomplete and could skip visiting some keys.
+func (tree *Tree[K]) Iter() *Iter[K] <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        it := &amp;Iter[K]{
+                tree: tree,
+                cur:  findMin(tree.root),
+        }
+        if it.cur == nil </span><span class="cov0" title="0">{
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">return it</span>
+}
+
+// Range returns a ranged iterator
+func (tree *Tree[K]) Range(start, end K) *Iter[K] <span class="cov8" title="1">{
+        tree.mutex.RLock()
+        defer tree.mutex.RUnlock()
+        it := &amp;Iter[K]{
+                tree: tree,
+                cur:  tree.bigger(tree.root, start, true),
+                end:  end,
+                span: true,
+        }
+        if it.cur == nil </span><span class="cov0" title="0">{
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">return it</span>
+}
+
+// Next() iterates the tree
+func (it *Iter[K]) Next() bool <span class="cov8" title="1">{
+        if it.done </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">it.last = it.cur
+        it.tree.mutex.RLock()
+        defer it.tree.mutex.RUnlock()
+        if it.cur = it.tree.bigger(it.cur.right, it.cur.name, false); it.cur == nil </span><span class="cov8" title="1">{
+                it.cur = it.last.up
+                // go up until bigger value found
+                for it.cur != nil &amp;&amp; it.tree.isLess(it.cur.name, it.last.name) </span><span class="cov8" title="1">{
+                        it.cur = it.cur.up
+                }</span>
+                // go down again
+                <span class="cov8" title="1">if it.cur != nil </span><span class="cov8" title="1">{
+                        it.cur = it.tree.bigger(it.cur, it.last.name, false)
+                }</span>
+                <span class="cov8" title="1">if it.cur == nil </span><span class="cov8" title="1">{
+                        it.done = true
+                }</span> else <span class="cov8" title="1">{
+
+                }</span>
+        }
+        <span class="cov8" title="1">if !it.done &amp;&amp; it.span &amp;&amp; it.tree.isLess(it.end, it.cur.name) </span><span class="cov8" title="1">{
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">return true</span>
+}
+
+// Key returns the key name
+func (it *Iter[K]) Key() K <span class="cov8" title="1">{
+        if it.last == nil </span><span class="cov0" title="0">{
+                var k K
+                return k
+        }</span>
+        <span class="cov8" title="1">return it.last.name</span>
+}
+
+// Val returns the value data
+func (it *Iter[K]) Val() interface{} <span class="cov8" title="1">{
+        if it.last == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">return it.last.data</span>
+}
+
+/*************************************************************************
+ * Safe Iterator
+ ************************************************************************/
+
+// It is a thread-safe iterator.
+type IterSafe[K constraints.Ordered] struct {
+        tree *Tree[K]
+        cur  K    // cursor, start from
+        last K    // copy of key after next()
+        end  K    // end boundary if span is set
+        span bool // indicates the end boundary is set
+        done bool // indicates the iteration is complete
+}
+
+// Iter returns a safe iterator.
+// Safe iterator isn't get affected by data insertions and deletions by other threads or itself.
+// It guarantees to visit the next key with the current state of data at the time of Next() call.
+// But note that this iterator is slower than Iter().
+func (tree *Tree[K]) IterSafe() *IterSafe[K] <span class="cov8" title="1">{
+        it := &amp;IterSafe[K]{
+                tree: tree,
+        }
+        if k, _, exist := tree.Min(); exist </span><span class="cov8" title="1">{
+                it.cur = k
+        }</span> else<span class="cov0" title="0"> {
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">return it</span>
+}
+
+// Range returns a ranged safe iterator
+func (tree *Tree[K]) RangeSafe(start, end K) *IterSafe[K] <span class="cov8" title="1">{
+        it := &amp;IterSafe[K]{
+                tree: tree,
+                end:  end,
+                span: true,
+        }
+        var exist bool
+        if it.cur, _, exist = it.tree.EqualOrBigger(start); !exist </span><span class="cov0" title="0">{
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">return it</span>
+}
+
+// Next() iterates the tree
+func (it *IterSafe[K]) Next() bool <span class="cov8" title="1">{
+        if it.done </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">it.last = it.cur
+        var exist bool
+        if it.cur, _, exist = it.tree.Bigger(it.cur); !exist </span><span class="cov8" title="1">{
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">if !it.done &amp;&amp; it.span &amp;&amp; it.tree.isLess(it.end, it.cur) </span><span class="cov8" title="1">{
+                it.done = true
+        }</span>
+        <span class="cov8" title="1">return true</span>
+}
+
+// Key returns the key name
+func (it *IterSafe[K]) Key() K <span class="cov8" title="1">{
+        return it.last
+}</span>
+
+// Val returns the data of the key
+func (it *IterSafe[K]) Val() interface{} <span class="cov0" title="0">{
+        return it.tree.Get(it.last)
+}</span>
+
+/*************************************************************************
+ * Default comparators
+ ************************************************************************/
+
+// Our comparator prototype
+type Comparator[K constraints.Ordered] func(a, b K) bool
+
+// Default generic comparator
+func IsLess[K constraints.Ordered](a, b K) bool <span class="cov8" title="1">{
+        if a &lt; b </span><span class="cov8" title="1">{
+                return true
+        }</span>
+        <span class="cov8" title="1">return false</span>
+}
+
+/*************************************************************************
+ * User data manipulation functions
+ ************************************************************************/
+func (tree *Tree[K]) put(node *Node[K], name K, data interface{}) *Node[K] <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                tree.len++
+                tree.stats.Put.New++
+                return newNode[K](name, data)
+        }</span>
+
+        <span class="cov8" title="1">if LLRB234 </span><span class="cov8" title="1">{
+                // split 4-nodes on the way down
+                if isRed(node.left) &amp;&amp; isRed(node.right) </span><span class="cov8" title="1">{
+                        flipColor(node)
+                }</span>
+        }
+
+        <span class="cov8" title="1">if tree.isLess(name, node.name) </span><span class="cov8" title="1">{
+                node.left = tree.put(node.left, name, data)
+                node.left.up = node
+        }</span> else<span class="cov8" title="1"> if tree.isLess(node.name, name) </span><span class="cov8" title="1">{
+                node.right = tree.put(node.right, name, data)
+                node.right.up = node
+        }</span> else<span class="cov0" title="0"> { // existing key found
+                node.data = data
+                tree.stats.Put.Update++
+        }</span>
+
+        // fix right-leaning reds on the way up
+        <span class="cov8" title="1">if isRed(node.right) &amp;&amp; !isRed(node.left) </span><span class="cov8" title="1">{
+                node = rotateLeft(node)
+        }</span>
+
+        // fix two reds in a row on the way up
+        <span class="cov8" title="1">if isRed(node.left) &amp;&amp; isRed(node.left.left) </span><span class="cov8" title="1">{
+                node = rotateRight(node)
+        }</span>
+
+        <span class="cov8" title="1">if !LLRB234 </span><span class="cov0" title="0">{
+                // split 4-nodes on the way up
+                if isRed(node.left) &amp;&amp; isRed(node.right) </span><span class="cov0" title="0">{
+                        flipColor(node)
+                }</span>
+        }
+
+        // return new root
+        <span class="cov8" title="1">return node</span>
+}
+
+func (tree *Tree[K]) delete(node *Node[K], name K) (*Node[K], bool) <span class="cov8" title="1">{
+        if node == nil </span><span class="cov0" title="0">{
+                tree.stats.Delete.NotFound++
+                return nil, false
+        }</span>
+
+        <span class="cov8" title="1">deleted := false
+        if tree.isLess(name, node.name) </span><span class="cov8" title="1">{
+                // move red left
+                if node.left != nil &amp;&amp; (!isRed(node.left) &amp;&amp; !isRed(node.left.left)) </span><span class="cov8" title="1">{
+                        node = moveRedLeft(node)
+                }</span>
+                // keep going down to the left
+                <span class="cov8" title="1">node.left, deleted = tree.delete(node.left, name)</span>
+        } else<span class="cov8" title="1"> { // right or equal
+                if isRed(node.left) </span><span class="cov8" title="1">{
+                        node = rotateRight(node)
+                }</span>
+                // remove if equal at the bottom
+                <span class="cov8" title="1">if node.right == nil &amp;&amp; !tree.isLess(node.name, name) </span><span class="cov8" title="1">{
+                        tree.len--
+                        tree.stats.Delete.Deleted++
+                        return nil, true
+                }</span>
+                // move red right
+                <span class="cov8" title="1">if node.right != nil &amp;&amp; (!isRed(node.right) &amp;&amp; !isRed(node.right.left)) </span><span class="cov8" title="1">{
+                        node = moveRedRight(node)
+                }</span>
+                // found in the middle
+                <span class="cov8" title="1">if !tree.isLess(node.name, name) </span><span class="cov8" title="1">{
+                        // we delete the min node from the right instead
+                        var min *Node[K]
+                        node.right, min = deleteMin(node.right)
+                        // then copy the min node to this
+                        node.name = min.name
+                        node.data = min.data
+                        tree.len--
+                        tree.stats.Delete.Deleted++
+                }</span> else<span class="cov8" title="1"> {
+                        // keep going down to the right
+                        node.right, deleted = tree.delete(node.right, name)
+                }</span>
+        }
+        // fix right-leaning red nodes on the way up
+        <span class="cov8" title="1">return fixNode(node), deleted</span>
+}
+
+func (tree *Tree[K]) get(node *Node[K], name K) *Node[K] <span class="cov8" title="1">{
+        // do linear search for performance
+        for node != nil </span><span class="cov8" title="1">{
+                if tree.isLess(name, node.name) </span><span class="cov8" title="1">{
+                        node = node.left
+                }</span> else<span class="cov8" title="1"> if tree.isLess(node.name, name) </span><span class="cov8" title="1">{
+                        node = node.right
+                }</span> else<span class="cov8" title="1"> {
+                        tree.stats.Get.Found++
+                        return node
+                }</span>
+        }
+        <span class="cov8" title="1">tree.stats.Get.NotFound++
+        return nil</span>
+}
+
+func (tree *Tree[K]) bigger(node *Node[K], name K, equal bool) *Node[K] <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">this := node
+        if tree.isLess(name, node.name) </span><span class="cov8" title="1">{
+                if node = tree.bigger(node.left, name, equal); node == nil </span><span class="cov8" title="1">{
+                        node = this
+                }</span>
+        } else<span class="cov8" title="1"> if tree.isLess(node.name, name) </span><span class="cov8" title="1">{
+                node = tree.bigger(node.right, name, equal)
+        }</span> else<span class="cov8" title="1"> if !equal </span><span class="cov8" title="1">{
+                // match found, continue to the right
+                node = tree.bigger(node.right, name, equal)
+        }</span>
+        <span class="cov8" title="1">return node</span>
+}
+
+func (tree *Tree[K]) smaller(node *Node[K], name K, equal bool) *Node[K] <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">this := node
+        if tree.isLess(name, node.name) </span><span class="cov8" title="1">{
+                node = tree.smaller(node.left, name, equal)
+        }</span> else<span class="cov8" title="1"> if tree.isLess(node.name, name) </span><span class="cov8" title="1">{
+                if node = tree.smaller(node.right, name, equal); node == nil </span><span class="cov8" title="1">{
+                        node = this
+                }</span>
+        } else<span class="cov8" title="1"> if !equal </span><span class="cov8" title="1">{
+                // match found, continue to the left
+                node = tree.smaller(node.left, name, equal)
+        }</span>
+        <span class="cov8" title="1">return node</span>
+}
+
+/*************************************************************************
+ * Tree property management functions
+ ************************************************************************/
+
+var pstats PerfStats
+
+func newNode[K constraints.Ordered](name K, data interface{}) *Node[K] <span class="cov8" title="1">{
+        return &amp;Node[K]{
+                name: name,
+                data: data,
+                red:  true,
+        }
+}</span>
+
+func isRed[K constraints.Ordered](node *Node[K]) bool <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">return node.red</span>
+}
+
+func flipColor[K constraints.Ordered](node *Node[K]) <span class="cov8" title="1">{
+        node.red = !node.red
+        node.left.red = !node.left.red
+        node.right.red = !node.right.red
+        pstats.Flip++
+}</span>
+
+func rotateLeft[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        n := node.right
+        n.up = node.up
+        node.up = n
+        node.right = n.left
+        n.left = node
+        n.red = n.left.red
+        n.left.red = true
+        pstats.Rotate.Left++
+        return n
+}</span>
+
+func rotateRight[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        n := node.left
+        n.up = node.up
+        node.up = n
+        node.left = n.right
+        n.right = node
+        n.red = n.right.red
+        n.right.red = true
+        pstats.Rotate.Right++
+        return n
+}</span>
+
+func moveRedLeft[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        flipColor(node)
+        if isRed(node.right.left) </span><span class="cov8" title="1">{
+                node.right = rotateRight(node.right)
+                node = rotateLeft(node)
+                flipColor(node)
+                if LLRB234 </span><span class="cov8" title="1">{
+                        // 2-3-4 exclusive
+                        if isRed(node.right.right) </span><span class="cov8" title="1">{
+                                node.right = rotateLeft(node.right)
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">return node</span>
+}
+
+func moveRedRight[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        flipColor(node)
+        if isRed(node.left.left) </span><span class="cov8" title="1">{
+                node = rotateRight(node)
+                flipColor(node)
+        }</span>
+        <span class="cov8" title="1">return node</span>
+}
+
+func findMin[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        if node == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">for node.left != nil </span><span class="cov8" title="1">{
+                node = node.left
+        }</span>
+        <span class="cov8" title="1">return node</span>
+}
+
+func findMax[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        if node == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">for node.right != nil </span><span class="cov8" title="1">{
+                node = node.right
+        }</span>
+        <span class="cov8" title="1">return node</span>
+}
+
+func deleteMin[K constraints.Ordered](node *Node[K]) (*Node[K], *Node[K]) <span class="cov8" title="1">{
+        if node.left == nil </span><span class="cov8" title="1">{
+                // 3-nodes are left-leaning, so this is a leaf.
+                return nil, node
+        }</span>
+        <span class="cov8" title="1">if !isRed(node.left) &amp;&amp; !isRed(node.left.left) </span><span class="cov8" title="1">{
+                node = moveRedLeft(node)
+        }</span>
+        <span class="cov8" title="1">var min *Node[K]
+        node.left, min = deleteMin(node.left)
+        return fixNode(node), min</span>
+}
+
+func fixNode[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
+        // rotate right red to left
+        if isRed(node.right) </span><span class="cov8" title="1">{
+                if LLRB234 </span><span class="cov8" title="1">{
+                        if isRed(node.right.left) </span><span class="cov8" title="1">{
+                                node.right = rotateRight(node.right)
+                        }</span>
+                }
+                <span class="cov8" title="1">node = rotateLeft(node)</span>
+        }
+        // rotate left red-red to right
+        <span class="cov8" title="1">if isRed(node.left) &amp;&amp; isRed(node.left.left) </span><span class="cov8" title="1">{
+                node = rotateRight(node)
+        }</span>
+
+        <span class="cov8" title="1">if !LLRB234 </span><span class="cov0" title="0">{
+                // split 4-nodes
+                if isRed(node.left) &amp;&amp; isRed(node.right) </span><span class="cov0" title="0">{
+                        flipColor(node)
+                }</span>
+        }
+        <span class="cov8" title="1">return node</span>
+}
+
+/*************************************************************************
+ * Integrity checks
+ ************************************************************************/
+
+// checkRoot verifies that root property of the red-black tree is satisfied.
+// Root property:  The root is black.
+func checkRoot[K constraints.Ordered](tree *Tree[K]) error <span class="cov8" title="1">{
+        if tree == nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("nil tree object")
+        }</span>
+
+        <span class="cov8" title="1">if isRed(tree.root) </span><span class="cov0" title="0">{
+                return fmt.Errorf("root property violation found")
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// checkRed verifies that red property of the red-black tree is satisfied.
+func checkRed[K constraints.Ordered](node *Node[K]) error <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">if isRed(node) </span><span class="cov8" title="1">{
+                if isRed(node.right) || isRed(node.left) </span><span class="cov0" title="0">{
+                        return fmt.Errorf("red property violation found")
+                }</span>
+        }
+        <span class="cov8" title="1">if err := checkRed(node.right); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">if err := checkRed(node.left); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// checkBlack verifies that black property of the red-black tree is satisfied.
+func checkBlack[K constraints.Ordered](node *Node[K], len *int) error <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                *len = 1
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">var rightLen int
+        if err := checkBlack(node.right, &amp;rightLen); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">var leftLen int
+        if err := checkBlack(node.left, &amp;leftLen); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if rightLen != leftLen </span><span class="cov0" title="0">{
+                return fmt.Errorf("black property violation found")
+        }</span>
+        <span class="cov8" title="1">if !isRed(node) </span><span class="cov8" title="1">{
+                *len = rightLen + 1
+        }</span> else<span class="cov8" title="1"> {
+                *len = rightLen
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// checkLLRB verifies that LLRB property of the left-leaning red-black tree is satisfied.
+func checkLLRB[K constraints.Ordered](node *Node[K]) error <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">if isRed(node.right) &amp;&amp; !isRed(node.left) </span><span class="cov0" title="0">{
+                return fmt.Errorf("LLRB property violation found")
+        }</span>
+
+        <span class="cov8" title="1">if err := checkLLRB(node.right); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">if err := checkLLRB(node.left); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+/*************************************************************************
+ * Tree printing functions
+ ************************************************************************/
+
+type branchObj struct {
+        prev *branchObj
+        str  string
+}
+
+func printBranch(branch *branchObj, out *bytes.Buffer) <span class="cov8" title="1">{
+        if branch == nil </span><span class="cov8" title="1">{
+                return
+        }</span>
+        <span class="cov8" title="1">printBranch(branch.prev, out)
+        out.WriteString(branch.str)</span>
+}
+
+func printNode[K constraints.Ordered](node *Node[K], out *bytes.Buffer, pbranch *branchObj, right bool) <span class="cov8" title="1">{
+        if node == nil </span><span class="cov8" title="1">{
+                return
+        }</span>
+
+        <span class="cov8" title="1">branch := &amp;branchObj{
+                prev: pbranch,
+        }
+
+        if pbranch != nil </span><span class="cov8" title="1">{
+                if right </span><span class="cov8" title="1">{
+                        branch.str = "    "
+                }</span> else<span class="cov8" title="1"> {
+                        branch.str = "│   "
+                }</span>
+        } else<span class="cov8" title="1"> {
+                branch.str = ""
+        }</span>
+        <span class="cov8" title="1">printNode(node.right, out, branch, true)
+
+        printBranch(pbranch, out)
+        if pbranch != nil </span><span class="cov8" title="1">{
+                if right </span><span class="cov8" title="1">{
+                        out.WriteString("┌──")
+                }</span> else<span class="cov8" title="1"> {
+                        out.WriteString("└──")
+                }</span>
+                <span class="cov8" title="1">if node.red </span><span class="cov8" title="1">{
+                        out.WriteString("[")
+                }</span> else<span class="cov8" title="1"> {
+                        out.WriteString("─")
+                }</span>
+        }
+        <span class="cov8" title="1">out.WriteString(fmt.Sprintf("%v", node.name))
+        if node.red </span><span class="cov8" title="1">{
+                out.WriteString("]\n")
+        }</span> else<span class="cov8" title="1"> {
+                out.WriteString(" \n")
+        }</span>
+
+        <span class="cov8" title="1">if pbranch != nil </span><span class="cov8" title="1">{
+                if right </span><span class="cov8" title="1">{
+                        branch.str = "│   "
+                }</span> else<span class="cov8" title="1"> {
+                        branch.str = "    "
+                }</span>
+        } else<span class="cov8" title="1"> {
+                branch.str = ""
+        }</span>
+        <span class="cov8" title="1">printNode(node.left, out, branch, false)</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
