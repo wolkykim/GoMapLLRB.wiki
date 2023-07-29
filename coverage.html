@@ -69,7 +69,7 @@
 		</div>
 		<div id="content">
 		
-		<pre class="file" id="file0" style="display: none">// Package GoMapLLRB implements an in-memory key/value store using LLRB algorithm.
+		<pre class="file" id="file0" style="display: none">// Package gomapllrb implements an in-memory key/value store using LLRB algorithm.
 // LLRB (Left-Leaning Red-Black) is a self-balancing binary search tree that
 // stores the keys in order which allows ordered iteration and find nearest keys.
 //
@@ -86,12 +86,11 @@ import (
 )
 
 const (
-        // GoMapLLRB supports both 2-3-4 and 2-3 variants for anyone curious.
-        // This changes the characteristics of the self-balancing properties.
+        // LLRB234 sets the tree management property and algorithm.
         LLRB234 = true // true: 2-3-4 varian(default), false: 2-3 variant
 )
 
-// Tree is the glorious tree struct
+// Tree is the glorious tree struct.
 type Tree[K constraints.Ordered] struct {
         isLess Comparator[K] // data comparator (default: string comparator)
 
@@ -102,7 +101,7 @@ type Tree[K constraints.Ordered] struct {
         stats Stats // usage and performance metrics
 }
 
-// Node is like an apple on the apple trees
+// Node is like an apple on the apple trees.
 type Node[K constraints.Ordered] struct {
         name K
         data interface{}
@@ -111,11 +110,9 @@ type Node[K constraints.Ordered] struct {
         up    *Node[K]
         left  *Node[K]
         right *Node[K]
-
-        tid uint8 // used in iterator
 }
 
-// Stats provides usage statistics accessible via Stats() method
+// Stats provides usage statistics accessible via Stats() method.
 type Stats struct {
         Put struct {
                 Sum    uint64
@@ -135,7 +132,7 @@ type Stats struct {
         Perf PerfStats
 }
 
-// PerfStats are global stats for debugging purpose
+// PerfStats are global stats for debugging purpose.
 type PerfStats struct {
         Flip   uint64
         Rotate struct {
@@ -145,14 +142,14 @@ type PerfStats struct {
         }
 }
 
-// New creates a new tree for ya! Enjoy the trees!!!
+// New creates a new tree.
 func New[K constraints.Ordered]() *Tree[K] <span class="cov8" title="1">{
         return &amp;Tree[K]{
                 isLess: IsLess[K],
         }
 }</span>
 
-// SetLess sets a user comparator function
+// SetLess sets a user comparator function.
 //
 //        func myLess[K constraints.Ordered](a, b K) bool {
 //          // return true if a &lt; b, or false
@@ -161,7 +158,7 @@ func (tree *Tree[K]) SetLess(fn Comparator[K]) <span class="cov8" title="1">{
         tree.isLess = fn
 }</span>
 
-// Put inserts a new key or replaces old if the same key is found
+// Put inserts a new key or replaces old if the same key is found.
 func (tree *Tree[K]) Put(name K, data interface{}) <span class="cov8" title="1">{
         tree.mutex.Lock()
         defer tree.mutex.Unlock()
@@ -182,7 +179,7 @@ func (tree *Tree[K]) Delete(name K) bool <span class="cov8" title="1">{
 }
 
 // Get returns the value of the key. If key is not found, it returns Nil.
-// When Nil value is expected as a actual value, use Exist() instead
+// When Nil value is expected as a actual value, use Exist() instead.
 func (tree *Tree[K]) Get(name K) interface{} <span class="cov8" title="1">{
         tree.mutex.RLock()
         defer tree.mutex.RUnlock()
@@ -202,7 +199,7 @@ func (tree *Tree[K]) Exist(name K) bool <span class="cov8" title="1">{
         <span class="cov8" title="1">return false</span>
 }
 
-// Min returns a min key and value
+// Min returns a min key and value.
 func (tree *Tree[K]) Min() (K, interface{}, bool) <span class="cov8" title="1">{
         tree.mutex.RLock()
         defer tree.mutex.RUnlock()
@@ -213,7 +210,7 @@ func (tree *Tree[K]) Min() (K, interface{}, bool) <span class="cov8" title="1">{
         return n, nil, false</span>
 }
 
-// Max returns a max key and value
+// Max returns a max key and value.
 func (tree *Tree[K]) Max() (K, interface{}, bool) <span class="cov8" title="1">{
         tree.mutex.RLock()
         defer tree.mutex.RUnlock()
@@ -224,7 +221,7 @@ func (tree *Tree[K]) Max() (K, interface{}, bool) <span class="cov8" title="1">{
         return n, nil, false</span>
 }
 
-// Bigger finds the next key bigger than given ken
+// Bigger finds the next key bigger than given ken.
 func (tree *Tree[K]) Bigger(name K) (K, interface{}, bool) <span class="cov8" title="1">{
         tree.mutex.RLock()
         defer tree.mutex.RUnlock()
@@ -235,7 +232,7 @@ func (tree *Tree[K]) Bigger(name K) (K, interface{}, bool) <span class="cov8" ti
         return n, nil, false</span>
 }
 
-// Smaller finds the next key bigger than given ken
+// Smaller finds the next key bigger than given ken.
 func (tree *Tree[K]) Smaller(name K) (K, interface{}, bool) <span class="cov8" title="1">{
         tree.mutex.RLock()
         defer tree.mutex.RUnlock()
@@ -268,7 +265,7 @@ func (tree *Tree[K]) EqualOrSmaller(name K) (K, interface{}, bool) <span class="
         return n, nil, false</span>
 }
 
-// Clear empties the tree without resetting the statistic metrics
+// Clear empties the tree without resetting the statistic metrics.
 func (tree *Tree[K]) Clear() <span class="cov8" title="1">{
         tree.mutex.Lock()
         defer tree.mutex.Unlock()
@@ -276,12 +273,12 @@ func (tree *Tree[K]) Clear() <span class="cov8" title="1">{
         tree.len = 0
 }</span>
 
-// Len returns the number of object stored
+// Len returns the number of object stored.
 func (tree *Tree[K]) Len() int <span class="cov8" title="1">{
         return tree.len
 }</span>
 
-// Stats returns a copy of the statistics metrics
+// Stats returns a copy of the statistics metrics.
 func (tree *Tree[K]) Stats() Stats <span class="cov8" title="1">{
         tree.stats.Put.Sum = tree.stats.Put.New + tree.stats.Put.Update
         tree.stats.Get.Sum = tree.stats.Get.Found + tree.stats.Get.NotFound
@@ -291,7 +288,7 @@ func (tree *Tree[K]) Stats() Stats <span class="cov8" title="1">{
         return tree.stats
 }</span>
 
-// ResetStats resets all the satistics metrics
+// ResetStats resets all the satistics metrics.
 func (tree *Tree[K]) ResetStats() <span class="cov8" title="1">{
         tree.stats = Stats{}
         pstats = PerfStats{}
@@ -322,7 +319,7 @@ func (tree *Tree[K]) Map() map[K]interface{} <span class="cov8" title="1">{
         <span class="cov8" title="1">return m</span>
 }
 
-// String returns a statistics data in a string
+// String returns a statistics data in a string.
 func (s Stats) String() string <span class="cov8" title="1">{
         variant := "234"
         if !LLRB234 </span><span class="cov0" title="0">{
@@ -349,22 +346,18 @@ func (tree *Tree[K]) Check() error <span class="cov8" title="1">{
         <span class="cov8" title="1">if err := checkRed(tree.root); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">len := 0
-        if err := checkBlack(tree.root, &amp;len); err != nil </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">length := 0
+        if err := checkBlack(tree.root, &amp;length); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkLLRB(tree.root); err != nil </span><span class="cov8" title="1">{
-                return err
-        }</span>
-
-        <span class="cov8" title="1">return nil</span>
+        <span class="cov8" title="1">return checkLLRB(tree.root)</span>
 }
 
 /*************************************************************************
  * Iterator
  ************************************************************************/
 
-// Iter is a iterator object
+// Iter is a iterator object.
 type Iter[K constraints.Ordered] struct {
         tree *Tree[K]
         cur  *Node[K] // cursor, start from
@@ -374,7 +367,7 @@ type Iter[K constraints.Ordered] struct {
         done bool     // indicates the iteration is complete
 }
 
-// Iter returns an iterator
+// Iter returns an iterator.
 // Consider using IterSafe() if new key insertions or deletions are expected by
 // another threads or itself during the iteration loop. In such case, the travel
 // could be incomplete and could skip visiting some keys.
@@ -391,7 +384,7 @@ func (tree *Tree[K]) Iter() *Iter[K] <span class="cov8" title="1">{
         <span class="cov8" title="1">return it</span>
 }
 
-// Range returns a ranged iterator
+// Range returns a ranged iterator.
 func (tree *Tree[K]) Range(start, end K) *Iter[K] <span class="cov8" title="1">{
         tree.mutex.RLock()
         defer tree.mutex.RUnlock()
@@ -407,7 +400,7 @@ func (tree *Tree[K]) Range(start, end K) *Iter[K] <span class="cov8" title="1">{
         <span class="cov8" title="1">return it</span>
 }
 
-// Next() iterates the tree
+// Next travels the keys in the tree.
 func (it *Iter[K]) Next() bool <span class="cov8" title="1">{
         if it.done </span><span class="cov8" title="1">{
                 return false
@@ -427,8 +420,6 @@ func (it *Iter[K]) Next() bool <span class="cov8" title="1">{
                 }</span>
                 <span class="cov8" title="1">if it.cur == nil </span><span class="cov8" title="1">{
                         it.done = true
-                }</span> else <span class="cov8" title="1">{
-
                 }</span>
         }
         <span class="cov8" title="1">if !it.done &amp;&amp; it.span &amp;&amp; it.tree.isLess(it.end, it.cur.name) </span><span class="cov8" title="1">{
@@ -437,7 +428,7 @@ func (it *Iter[K]) Next() bool <span class="cov8" title="1">{
         <span class="cov8" title="1">return true</span>
 }
 
-// Key returns the key name
+// Key returns the key name.
 func (it *Iter[K]) Key() K <span class="cov8" title="1">{
         if it.last == nil </span><span class="cov8" title="1">{
                 var k K
@@ -446,7 +437,7 @@ func (it *Iter[K]) Key() K <span class="cov8" title="1">{
         <span class="cov8" title="1">return it.last.name</span>
 }
 
-// Val returns the value data
+// Val returns the value data.
 func (it *Iter[K]) Val() interface{} <span class="cov8" title="1">{
         if it.last == nil </span><span class="cov8" title="1">{
                 return nil
@@ -458,7 +449,7 @@ func (it *Iter[K]) Val() interface{} <span class="cov8" title="1">{
  * Safe Iterator
  ************************************************************************/
 
-// It is a thread-safe iterator.
+// IterSafe is a thread-safe iterator.
 type IterSafe[K constraints.Ordered] struct {
         tree *Tree[K]
         cur  K    // cursor, start from
@@ -468,7 +459,7 @@ type IterSafe[K constraints.Ordered] struct {
         done bool // indicates the iteration is complete
 }
 
-// Iter returns a safe iterator.
+// IterSafe returns a safe iterator.
 // Safe iterator isn't get affected by data insertions and deletions by other threads or itself.
 // It guarantees to visit the next key with the current state of data at the time of Next() call.
 // But note that this iterator is slower than Iter().
@@ -484,7 +475,7 @@ func (tree *Tree[K]) IterSafe() *IterSafe[K] <span class="cov8" title="1">{
         <span class="cov8" title="1">return it</span>
 }
 
-// Range returns a ranged safe iterator
+// RangeSafe returns a ranged safe iterator.
 func (tree *Tree[K]) RangeSafe(start, end K) *IterSafe[K] <span class="cov8" title="1">{
         it := &amp;IterSafe[K]{
                 tree: tree,
@@ -498,7 +489,7 @@ func (tree *Tree[K]) RangeSafe(start, end K) *IterSafe[K] <span class="cov8" tit
         <span class="cov8" title="1">return it</span>
 }
 
-// Next() iterates the tree
+// Next travels the keys in the tree.
 func (it *IterSafe[K]) Next() bool <span class="cov8" title="1">{
         if it.done </span><span class="cov8" title="1">{
                 return false
@@ -514,12 +505,12 @@ func (it *IterSafe[K]) Next() bool <span class="cov8" title="1">{
         <span class="cov8" title="1">return true</span>
 }
 
-// Key returns the key name
+// Key returns the key name.
 func (it *IterSafe[K]) Key() K <span class="cov8" title="1">{
         return it.last
 }</span>
 
-// Val returns the data of the key
+// Val returns the data of the key.
 func (it *IterSafe[K]) Val() interface{} <span class="cov8" title="1">{
         return it.tree.Get(it.last)
 }</span>
@@ -528,16 +519,13 @@ func (it *IterSafe[K]) Val() interface{} <span class="cov8" title="1">{
  * Default comparators
  ************************************************************************/
 
-// Our comparator prototype
+// Comparator is the type.
 type Comparator[K constraints.Ordered] func(a, b K) bool
 
-// Default generic comparator
+// IsLess is the default comparator.
 func IsLess[K constraints.Ordered](a, b K) bool <span class="cov8" title="1">{
-        if a &lt; b </span><span class="cov8" title="1">{
-                return true
-        }</span>
-        <span class="cov8" title="1">return false</span>
-}
+        return a &lt; b
+}</span>
 
 /*************************************************************************
  * User data manipulation functions
@@ -828,7 +816,6 @@ func fixNode[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" t
  ************************************************************************/
 
 // checkRoot verifies that root property of the red-black tree is satisfied.
-// Root property:  The root is black.
 func checkRoot[K constraints.Ordered](root *Node[K]) error <span class="cov8" title="1">{
         if isRed(root) </span><span class="cov8" title="1">{
                 return fmt.Errorf("root property violation found")
@@ -849,38 +836,33 @@ func checkRed[K constraints.Ordered](node *Node[K]) error <span class="cov8" tit
         <span class="cov8" title="1">if err := checkRed(node.right); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkRed(node.left); err != nil </span><span class="cov8" title="1">{
-                return err
-        }</span>
-
-        <span class="cov8" title="1">return nil</span>
+        <span class="cov8" title="1">return checkRed(node.left)</span>
 }
 
 // checkBlack verifies that black property of the red-black tree is satisfied.
-func checkBlack[K constraints.Ordered](node *Node[K], len *int) error <span class="cov8" title="1">{
+func checkBlack[K constraints.Ordered](node *Node[K], length *int) error <span class="cov8" title="1">{
         if node == nil </span><span class="cov8" title="1">{
-                *len = 1
+                *length = 1
                 return nil
         }</span>
 
-        <span class="cov8" title="1">var rightLen int
-        if err := checkBlack(node.right, &amp;rightLen); err != nil </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">var rightLength int
+        if err := checkBlack(node.right, &amp;rightLength); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">var leftLen int
-        if err := checkBlack(node.left, &amp;leftLen); err != nil </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">var leftLength int
+        if err := checkBlack(node.left, &amp;leftLength); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
-        <span class="cov8" title="1">if rightLen != leftLen </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">if rightLength != leftLength </span><span class="cov8" title="1">{
                 return fmt.Errorf("black property violation found")
         }</span>
         <span class="cov8" title="1">if !isRed(node) </span><span class="cov8" title="1">{
-                *len = rightLen + 1
+                *length = rightLength + 1
         }</span> else<span class="cov8" title="1"> {
-                *len = rightLen
+                *length = rightLength
         }</span>
-
         <span class="cov8" title="1">return nil</span>
 }
 
@@ -893,15 +875,10 @@ func checkLLRB[K constraints.Ordered](node *Node[K]) error <span class="cov8" ti
         <span class="cov8" title="1">if isRed(node.right) &amp;&amp; !isRed(node.left) </span><span class="cov8" title="1">{
                 return fmt.Errorf("LLRB property violation found")
         }</span>
-
         <span class="cov8" title="1">if err := checkLLRB(node.right); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkLLRB(node.left); err != nil </span><span class="cov8" title="1">{
-                return err
-        }</span>
-
-        <span class="cov8" title="1">return nil</span>
+        <span class="cov8" title="1">return checkLLRB(node.left)</span>
 }
 
 /*************************************************************************
