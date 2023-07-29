@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (93.3%)</option>
+				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (98.6%)</option>
 				
 				</select>
 			</div>
@@ -157,7 +157,7 @@ func New[K constraints.Ordered]() *Tree[K] <span class="cov8" title="1">{
 //        func myLess[K constraints.Ordered](a, b K) bool {
 //          // return true if a &lt; b, or false
 //        }
-func (tree *Tree[K]) SetLess(fn Comparator[K]) <span class="cov0" title="0">{
+func (tree *Tree[K]) SetLess(fn Comparator[K]) <span class="cov8" title="1">{
         tree.isLess = fn
 }</span>
 
@@ -343,20 +343,17 @@ func (s Stats) String() string <span class="cov8" title="1">{
 //                        descendant leaves contain the same number of black nodes.
 //        LLRB property:  3-nodes always lean to the left and 4-nodes are balanced.
 func (tree *Tree[K]) Check() error <span class="cov8" title="1">{
-        if tree == nil </span><span class="cov0" title="0">{
-                return nil
-        }</span>
-        <span class="cov8" title="1">if err := checkRoot(tree); err != nil </span><span class="cov0" title="0">{
+        if err := checkRoot(tree.root); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkRed(tree.root); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err := checkRed(tree.root); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
         <span class="cov8" title="1">len := 0
-        if err := checkBlack(tree.root, &amp;len); err != nil </span><span class="cov0" title="0">{
+        if err := checkBlack(tree.root, &amp;len); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkLLRB(tree.root); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err := checkLLRB(tree.root); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
@@ -523,7 +520,7 @@ func (it *IterSafe[K]) Key() K <span class="cov8" title="1">{
 }</span>
 
 // Val returns the data of the key
-func (it *IterSafe[K]) Val() interface{} <span class="cov0" title="0">{
+func (it *IterSafe[K]) Val() interface{} <span class="cov8" title="1">{
         return it.tree.Get(it.last)
 }</span>
 
@@ -592,7 +589,7 @@ func (tree *Tree[K]) put(node *Node[K], name K, data interface{}) *Node[K] <span
 }
 
 func (tree *Tree[K]) delete(node *Node[K], name K) (*Node[K], bool) <span class="cov8" title="1">{
-        if node == nil </span><span class="cov0" title="0">{
+        if node == nil </span><span class="cov8" title="1">{
                 tree.stats.Delete.NotFound++
                 return nil, false
         }</span>
@@ -832,12 +829,8 @@ func fixNode[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" t
 
 // checkRoot verifies that root property of the red-black tree is satisfied.
 // Root property:  The root is black.
-func checkRoot[K constraints.Ordered](tree *Tree[K]) error <span class="cov8" title="1">{
-        if tree == nil </span><span class="cov0" title="0">{
-                return fmt.Errorf("nil tree object")
-        }</span>
-
-        <span class="cov8" title="1">if isRed(tree.root) </span><span class="cov0" title="0">{
+func checkRoot[K constraints.Ordered](root *Node[K]) error <span class="cov8" title="1">{
+        if isRed(root) </span><span class="cov8" title="1">{
                 return fmt.Errorf("root property violation found")
         }</span>
 
@@ -850,15 +843,13 @@ func checkRed[K constraints.Ordered](node *Node[K]) error <span class="cov8" tit
                 return nil
         }</span>
 
-        <span class="cov8" title="1">if isRed(node) </span><span class="cov8" title="1">{
-                if isRed(node.right) || isRed(node.left) </span><span class="cov0" title="0">{
-                        return fmt.Errorf("red property violation found")
-                }</span>
-        }
-        <span class="cov8" title="1">if err := checkRed(node.right); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if isRed(node) &amp;&amp; (isRed(node.right) || isRed(node.left)) </span><span class="cov8" title="1">{
+                return fmt.Errorf("red property violation found")
+        }</span>
+        <span class="cov8" title="1">if err := checkRed(node.right); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkRed(node.left); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err := checkRed(node.left); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
@@ -873,15 +864,15 @@ func checkBlack[K constraints.Ordered](node *Node[K], len *int) error <span clas
         }</span>
 
         <span class="cov8" title="1">var rightLen int
-        if err := checkBlack(node.right, &amp;rightLen); err != nil </span><span class="cov0" title="0">{
+        if err := checkBlack(node.right, &amp;rightLen); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
         <span class="cov8" title="1">var leftLen int
-        if err := checkBlack(node.left, &amp;leftLen); err != nil </span><span class="cov0" title="0">{
+        if err := checkBlack(node.left, &amp;leftLen); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
-        <span class="cov8" title="1">if rightLen != leftLen </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if rightLen != leftLen </span><span class="cov8" title="1">{
                 return fmt.Errorf("black property violation found")
         }</span>
         <span class="cov8" title="1">if !isRed(node) </span><span class="cov8" title="1">{
@@ -899,14 +890,14 @@ func checkLLRB[K constraints.Ordered](node *Node[K]) error <span class="cov8" ti
                 return nil
         }</span>
 
-        <span class="cov8" title="1">if isRed(node.right) &amp;&amp; !isRed(node.left) </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if isRed(node.right) &amp;&amp; !isRed(node.left) </span><span class="cov8" title="1">{
                 return fmt.Errorf("LLRB property violation found")
         }</span>
 
-        <span class="cov8" title="1">if err := checkLLRB(node.right); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err := checkLLRB(node.right); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">if err := checkLLRB(node.left); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if err := checkLLRB(node.left); err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
