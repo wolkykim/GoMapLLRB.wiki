@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (98.5%)</option>
+				<option value="file0">github.com/wolkykim/gomapllrb/gomapllrb.go (93.8%)</option>
 				
 				</select>
 			</div>
@@ -279,7 +279,7 @@ func (tree *Tree[K]) Len() int <span class="cov8" title="1">{
 }</span>
 
 // Stats returns a copy of the statistics metrics.
-func (tree *Tree[K]) Stats() Stats <span class="cov8" title="1">{
+func (tree *Tree[K]) Stats() Stats <span class="cov0" title="0">{
         tree.stats.Put.Sum = tree.stats.Put.New + tree.stats.Put.Update
         tree.stats.Get.Sum = tree.stats.Get.Found + tree.stats.Get.NotFound
         tree.stats.Delete.Sum = tree.stats.Delete.Deleted + tree.stats.Delete.NotFound
@@ -289,7 +289,7 @@ func (tree *Tree[K]) Stats() Stats <span class="cov8" title="1">{
 }</span>
 
 // ResetStats resets all the satistics metrics.
-func (tree *Tree[K]) ResetStats() <span class="cov8" title="1">{
+func (tree *Tree[K]) ResetStats() <span class="cov0" title="0">{
         tree.stats = Stats{}
         pstats = PerfStats{}
 }</span>
@@ -320,12 +320,12 @@ func (tree *Tree[K]) Map() map[K]interface{} <span class="cov8" title="1">{
 }
 
 // String returns a statistics data in a string.
-func (s Stats) String() string <span class="cov8" title="1">{
+func (s Stats) String() string <span class="cov0" title="0">{
         variant := "234"
         if !LLRB234 </span><span class="cov0" title="0">{
                 variant = "23"
         }</span>
-        <span class="cov8" title="1">numUpdate := s.Put.Sum + s.Delete.Sum
+        <span class="cov0" title="0">numUpdate := s.Put.Sum + s.Delete.Sum
         return fmt.Sprintf("Variant:LLRB%s, Put:%d, Delete:%d, Get:%d, Rotate:%0.2f, Flip:%0.2f",
                 variant, s.Put.Sum, s.Delete.Sum, s.Get.Sum,
                 float64(s.Perf.Rotate.Sum)/float64(numUpdate),
@@ -662,7 +662,7 @@ func moveRedLeft[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov
                 flipColor(node)
                 if LLRB234 </span><span class="cov8" title="1">{
                         // 2-3-4 exclusive
-                        if isRed(node.right.right) </span><span class="cov8" title="1">{
+                        if isRed(node.right.right) </span><span class="cov0" title="0">{
                                 node.right = rotateLeft(node.right)
                         }</span>
                 }
@@ -672,7 +672,7 @@ func moveRedLeft[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov
 
 func moveRedRight[K constraints.Ordered](node *Node[K]) *Node[K] <span class="cov8" title="1">{
         flipColor(node)
-        if isRed(node.left.left) </span><span class="cov8" title="1">{
+        if isRed(node.left.left) </span><span class="cov0" title="0">{
                 node = rotateRight(node)
                 flipColor(node)
         }</span>
@@ -706,7 +706,7 @@ func deleteMin[K constraints.Ordered](node *Node[K]) (*Node[K], *Node[K]) <span 
                 // 3-nodes are left-leaning, so this is a leaf.
                 return nil, node
         }</span>
-        <span class="cov8" title="1">if !isRed(node.left) &amp;&amp; !isRed(node.left.left) </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">if !isRed(node.left) &amp;&amp; !isRed(node.left.left) </span><span class="cov0" title="0">{
                 node = moveRedLeft(node)
         }</span>
         <span class="cov8" title="1">var min *Node[K]
